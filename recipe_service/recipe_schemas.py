@@ -11,7 +11,7 @@ class IngredientItem(BaseModel):
 class RecipeBase(BaseModel):
     title: str
     description: Optional[str] = None
-    ingredients: List[IngredientItem]  # <-- Изменили тип
+    ingredients: List[IngredientItem]
     steps: List[str]
 
 
@@ -21,11 +21,23 @@ class RecipeCreate(RecipeBase):
     def check_edibility(cls, ingredients: List[IngredientItem]) -> List[IngredientItem]:
         forbidden_items = ["бензин", "стекло", "яд", "мыло", "порох", "ртуть", "кислота", "мышьяк", "асфальт", "бетон",
                            "кирпич", "пластик", "резина", "клей", "краска", "растворитель", "цемент", "гвозди",
-                           "проволока", "динамит", "тротил", "уран", "плутоний", "ацетон", "керосин", "мухомор", "поганка"]
+                           "проволока", "динамит", "тротил", "уран", "плутоний", "ацетон", "керосин", "мухомор",
+                           "поганка"]
 
         for item in ingredients:
+            # 1. Проверка на съедобность
             if any(forbidden in item.name.lower() for forbidden in forbidden_items):
                 raise ValueError(f"Ингредиент '{item.name}' не является съедобным или опасен для здоровья!")
+
+            # 2. Проверка на адекватность веса (не больше 10000)
+            if item.amount > 10000:
+                raise ValueError(
+                    f"Слишком большой вес ингредиента '{item.name}': {item.amount}{item.unit}. Максимум 10000.")
+
+            # 3. Дополнительная защита: вес не может быть отрицательным или нулевым
+            if item.amount <= 0:
+                raise ValueError(f"Вес ингредиента '{item.name}' должен быть больше нуля.")
+
         return ingredients
 
 
@@ -34,5 +46,4 @@ class RecipeResponse(RecipeBase):
     author_email: str
 
     class Config:
-        from_attributes = True
         from_attributes = True
