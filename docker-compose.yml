@@ -1,0 +1,39 @@
+services:
+  recipe_service:
+    build: .
+    container_name: recipe_service
+    command: uvicorn recipe_service.recipe_app:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    volumes:
+      - .:/app
+
+  user_service:
+    build: .
+    container_name: user_service
+    command: uvicorn user_service.account_app:app --host 0.0.0.0 --port 8002
+    ports:
+      - "8002:8002"
+    volumes:
+      - .:/app
+
+  store_service:
+    build: .
+    container_name: store_service
+    command: uvicorn store_service.store_app:app --host 0.0.0.0 --port 8004
+    ports:
+      - "8004:8004"
+    volumes:
+      - .:/app
+
+  shopping_service:
+    build: .
+    container_name: shopping_service
+    command: uvicorn shopping_service.list_app:app --host 0.0.0.0 --port 8003
+    ports:
+      - "8003:8003"
+    volumes:
+      - .:/app
+    depends_on:
+      - recipe_service
+      - store_service

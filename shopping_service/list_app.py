@@ -8,7 +8,15 @@ from shopping_service.list_db import engine, get_list_db
 list_models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Smart Kitchen - Shopping List Service")
+from fastapi.middleware.cors import CORSMiddleware
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.post("/lists/", response_model=list_schemas.ShoppingListResponse)
 async def create_shopping_list(
@@ -20,9 +28,10 @@ async def create_shopping_list(
 
     async with httpx.AsyncClient() as client:
         # --- СЕТЕВОЕ ВЗАИМОДЕЙСТВИЕ 1: Идем в Сервис Рецептов ---
+        # Обратите внимание: вместо 127.0.0.1 мы используем имя контейнера recipe_service
         for recipe_id in request.recipe_ids:
             try:
-                response = await client.get(f"http://127.0.0.1:8001/recipes/{recipe_id}")
+                response = await client.get(f"http://recipe_service:8001/recipes/{recipe_id}")
                 if response.status_code == 200:
                     recipe_data = response.json()
                     all_ingredients.extend(recipe_data["ingredients"])
@@ -33,9 +42,10 @@ async def create_shopping_list(
         unique_ingredients = list(set(all_ingredients))
 
         # --- СЕТЕВОЕ ВЗАИМОДЕЙСТВИЕ 2: Идем в Сервис Магазина за ценами ---
+        # Здесь также используем имя контейнера store_service
         try:
             store_response = await client.post(
-                "http://127.0.0.1:8004/prices/",
+                "http://store_service:8004/prices/",
                 json={"ingredients": unique_ingredients}
             )
             if store_response.status_code == 200:

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Добавить рецепт</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 20px; }
+        form { background: white; padding: 20px; border-radius: 8px; max-width: 500px; }
+        input, textarea { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;}
+        button { padding: 10px 15px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;}
+    </style>
+</head>
+<body>
+    <h1>Новый рецепт</h1>
+    <form action="/ui/add" method="post">
+        <label>Название:</label>
+        <input type="text" name="title" required>
+
+        <label>Описание:</label>
+        <textarea name="description" rows="3"></textarea>
+
+        <label>Ингредиенты (через запятую):</label>
+        <input type="text" name="ingredients" placeholder="мясо, картошка, лук" required>
+
+        <label>Шаги (через запятую):</label>
+        <input type="text" name="steps" placeholder="почистить, сварить" required>
+
+        <button type="submit">Сохранить</button>
+    </form>
+    <br>
+    <a href="/ui">← Назад к списку</a>
+</body>
+</html>

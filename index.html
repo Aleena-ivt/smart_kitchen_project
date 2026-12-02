@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Kitchen - Главная</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f4f4f9; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .section { margin-bottom: 30px; border-bottom: 1px solid #ccc; padding-bottom: 20px; }
+        input { display: block; width: 100%; padding: 8px; margin: 5px 0 15px; box-sizing: border-box; }
+        button { padding: 10px 15px; background: #28a745; color: white; border: none; cursor: pointer; border-radius: 5px; margin-right: 5px; }
+        button:hover { background: #218838; }
+        .recipe-card { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin-bottom: 10px; border-radius: 5px; }
+        .recipe-card h3 { margin-top: 0; color: #007bff; }
+        #message { color: red; font-weight: bold; }
+        #auth-status { color: blue; font-weight: bold; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🍲 Smart Kitchen</h1>
+        <p id="message"></p>
+        <p id="auth-status">Вы не авторизованы</p>
+
+        <!-- БЛОК 1: АВТОРИЗАЦИЯ -->
+        <div class="section" id="auth-section">
+            <h2>Вход / Регистрация</h2>
+            <input type="email" id="email" placeholder="Email (например, cook@mail.ru)">
+            <input type="password" id="password" placeholder="Пароль">
+            <button onclick="register()">Зарегистрироваться</button>
+            <button onclick="login()">Войти</button>
+        </div>
+
+        <!-- БЛОК 2: ДОБАВЛЕНИЕ / РЕДАКТИРОВАНИЕ РЕЦЕПТА -->
+        <div class="section hidden" id="recipe-section">
+            <h2 id="form-title">Добавить рецепт</h2>
+            <input type="text" id="title" placeholder="Название рецепта (напр. Яичница)">
+            <input type="text" id="ingredients" placeholder="Ингредиенты (через запятую: яйца, соль)">
+            <input type="text" id="steps" placeholder="Шаги (через запятую: разбить яйца, пожарить)">
+            <button id="recipe-submit-btn" onclick="saveRecipe()">Создать рецепт</button>
+            <button id="recipe-cancel-btn" onclick="cancelEdit()" style="background: #6c757d; display: none;">Отмена</button>
+        </div>
+
+        <!-- БЛОК 3: ВСЕ РЕЦЕПТЫ -->
+        <div class="section hidden" id="all-recipes-section">
+            <h2>Все рецепты в системе</h2>
+            <button onclick="loadAllRecipes()" style="background: #007bff;">Обновить список рецептов</button>
+            <div id="recipes-container" style="margin-top: 15px;"></div>
+        </div>
+
+        <!-- БЛОК 4: СПИСОК ПОКУПОК -->
+        <div class="section hidden" id="shopping-section">
+            <h2>Составить список покупок</h2>
+            <input type="text" id="recipe_ids" placeholder="ID рецептов (через запятую, напр: 1,2)">
+            <button onclick="getShoppingList()">Собрать список</button>
+            <div id="shopping-result" style="margin-top: 15px; font-weight: bold;"></div>
+        </div>
+    </div>
+
+    <script>
+        let editingRecipeId = null;
+        let currentRecipes = []; // Храним загруженные рецепты для безопасного редактирования
+
+        // 1. РЕГИСТРАЦИЯ
+        async function register() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const response = await fetch('http://127.0.0.1:8002/register', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({email: email, password: password})
+            });
+            const data = await response.json();
+            if (response.ok) {
+                document.getElementById('message').style.color = "green";
+                document.getElementById('message').innerText = "Регистрация успешна! Теперь войдите.";
+            } else {
+                document.getElementById('message').style.color = "red";
+                document.getElementById('message').innerText = "Ошибка: " + (data.detail || JSON.stringify(data));
+            }
+        }
+
+        // 2. ЛОГИН
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const response = await fetch('http://127.0.0.1:8002/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({email: email, password: password})
+            });
+            const data = await response.json();
+            if (response.ok) {
+                localStorage.setItem('token', data.access_token);
+                localStorage.setItem('user_email', email);
+                document.getElementById('auth-status').innerText = "Вы авторизованы как: " + email;
+                document.getElementById('auth-section').classList.add('hidden');
+                document.getElementById('recipe-section').classList.remove('hidden');
+                document.getElementById('all-recipes-section').classList.remove('hidden');
+                document.getElementById('shopping-section').classList.remove('hidden');
+                document.getElementById('message').innerText = "";
+                loadAllRecipes();
+            } else {
+                document.getElementById('message').style.color = "red";
+                document.getElementById('message').innerText = "Ошибка входа: " + (data.detail || JSON.stringify(data));
+            }
+        }
+
+        // 3. СОХРАНЕНИЕ (СОЗДАНИЕ ИЛИ ОБНОВЛЕНИЕ)
+        async function saveRecipe() {
+            const token = localStorage.getItem('token');
+            if (!token) { alert("Сначала войдите!"); return; }
+
+            const title = document.getElementById('title').value;
+            const ingredients = document.getElementById('ingredients').value.split(',').map(s => s.trim());
+            const steps = document.getElementById('steps').value.split(',').map(s => s.trim());
+
+            const url = editingRecipeId ? `http://127.0.0.1:8001/recipes/${editingRecipeId}` : 'http://127.0.0.1:8001/recipes/';
+            const method = editingRecipeId ? 'PUT' : 'POST';
+
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify({ title, description: "Описание", ingredients, steps })
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                document.getElementById('message').style.color = "green";
+                document.getElementById('message').innerText = editingRecipeId ? "Рецепт обновлен!" : "Рецепт добавлен!";
+                cancelEdit();
+                loadAllRecipes();
+            } else {
+                document.getElementById('message').style.color = "red";
+                document.getElementById('message').innerText = "Ошибка: " + JSON.stringify(data.detail);
+            }
+        }
+
+        // 4. ПРОСМОТР ВСЕХ РЕЦЕПТОВ (ИСПРАВЛЕНА ОШИБКА СИНТАКСИСА)
+        async function loadAllRecipes() {
+            const container = document.getElementById('recipes-container');
+            container.innerHTML = "Загрузка...";
+
+            try {
+                const response = await fetch('http://127.0.0.1:8001/recipes/');
+                if (!response.ok) throw new Error(`Ошибка сервера: ${response.status}`);
+
+                const data = await response.json();
+                currentRecipes = data; // Сохраняем в глобальную переменную
+
+                if (data.length === 0) {
+                    container.innerHTML = "<p>Пока нет ни одного рецепта.</p>";
+                    return;
+                }
+
+                container.innerHTML = "";
+                const currentUser = localStorage.getItem('user_email');
+
+                data.forEach(recipe => {
+                    const div = document.createElement('div');
+                    div.className = 'recipe-card';
+
+                    let actionButtonsHtml = '';
+                    if (recipe.author_email === currentUser) {
+                        // Передаем только ID в функцию!
+                        actionButtonsHtml = `
+                            <button onclick="editRecipe(${recipe.id})" style="background: #ffc107; color: black; margin-top: 10px;">Редактировать</button>
+                            <button onclick="deleteRecipe(${recipe.id})" style="background: #dc3545; margin-top: 10px;">Удалить</button>
+                        `;
+                    } else {
+                        actionButtonsHtml = `<span style="color: #888; font-size: 12px; display: block; margin-top: 10px;">Действия доступны только автору</span>`;
+                    }
+
+                    div.innerHTML = `
+                        <h3>${recipe.title} (ID: ${recipe.id})</h3>
+                        <p><b>Автор:</b> ${recipe.author_email}</p>
+                        <p><b>Ингредиенты:</b> ${recipe.ingredients.join(', ')}</p>
+                        <p><b>Шаги:</b> ${recipe.steps.join(' -> ')}</p>
+                        ${actionButtonsHtml}
+                    `;
+                    container.appendChild(div); // <--- ТУТ БЫЛА ОШИБКА (отсутствовало)
+                }); // <--- ТУТ БЫЛА ОШИБКА (отсутствовала закрывающая скобка)
+            } catch (error) {
+                console.error("Ошибка загрузки:", error);
+                container.innerHTML = `<p style='color:red;'>Не удалось загрузить рецепты. (${error.message})</p>`;
+            }
+        }
+
+        // 5. УДАЛЕНИЕ
+        async function deleteRecipe(id) {
+            const token = localStorage.getItem('token');
+            if (!token || !confirm("Вы уверены, что хотите удалить этот рецепт?")) return;
+
+            const response = await fetch(`http://127.0.0.1:8001/recipes/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+
+            if (response.ok) {
+                document.getElementById('message').style.color = "green";
+                document.getElementById('message').innerText = "Рецепт удален!";
+                loadAllRecipes();
+            } else {
+                const data = await response.json();
+                document.getElementById('message').style.color = "red";
+                document.getElementById('message').innerText = "Ошибка: " + JSON.stringify(data.detail);
+            }
+        }
+
+        // 6. ПОДГОТОВКА К РЕДАКТИРОВАНИЮ (ПО ID)
+        function editRecipe(id) {
+            // Находим рецепт в сохраненном массиве
+            const recipe = currentRecipes.find(r => r.id === id);
+            if (!recipe) return;
+
+            document.getElementById('title').value = recipe.title;
+            document.getElementById('ingredients').value = recipe.ingredients.join(', ');
+            document.getElementById('steps').value = recipe.steps.join(', ');
+            document.getElementById('form-title').innerText = "Редактировать рецепт (ID: " + id + ")";
+
+            editingRecipeId = id;
+            document.getElementById('recipe-submit-btn').innerText = "Сохранить изменения";
+            document.getElementById('recipe-cancel-btn').style.display = "inline-block";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // 7. ОТМЕНА РЕДАКТИРОВАНИЯ
+        function cancelEdit() {
+            document.getElementById('title').value = '';
+            document.getElementById('ingredients').value = '';
+            document.getElementById('steps').value = '';
+            document.getElementById('form-title').innerText = "Добавить рецепт";
+
+            editingRecipeId = null;
+            document.getElementById('recipe-submit-btn').innerText = "Создать рецепт";
+            document.getElementById('recipe-cancel-btn').style.display = "none";
+        }
+
+        // 8. СПИСОК ПОКУПОК
+        async function getShoppingList() {
+            const idsString = document.getElementById('recipe_ids').value;
+            const ids = idsString.split(',').map(n => parseInt(n.trim()));
+
+            const response = await fetch('http://127.0.0.1:8003/lists/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({recipe_ids: ids})
+            });
+            const data = await response.json();
+            if (response.ok) {
+                document.getElementById('shopping-result').innerText =
+                    "Продукты: " + data.aggregated_items.join(', ') + " | Итого: " + data.total_cost + " руб.";
+            } else {
+                document.getElementById('shopping-result').innerText = "Ошибка при сборке списка.";
+            }
+        }
+    </script>
+</body>
+</html>

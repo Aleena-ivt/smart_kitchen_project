@@ -11,7 +11,15 @@ from user_service.account_db import engine, get_account_db
 account_models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Smart Kitchen - Account Service")
+from fastapi.middleware.cors import CORSMiddleware
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # Секретный ключ для кулинарной платформы
 SECRET_KEY = "smart_kitchen_secret_key"
 ALGORITHM = "HS256"

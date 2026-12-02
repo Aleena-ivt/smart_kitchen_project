@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Kitchen - Рецепты</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 20px; }
+        h1 { color: #333; }
+        .recipe-card { background: white; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .btn { display: inline-block; padding: 10px 15px; background: #28a745; color: white; text-decoration: none; border-radius: 5px; margin-bottom: 20px;}
+        .btn:hover { background: #218838; }
+    </style>
+</head>
+<body>
+    <h1>🍲 Мои рецепты</h1>
+    <a href="/ui/add" class="btn">+ Добавить рецепт</a>
+
+    {% for recipe in recipes %}
+    <div class="recipe-card">
+        <h2>{{ recipe.title }}</h2>
+        <p><strong>Описание:</strong> {{ recipe.description }}</p>
+        <p><strong>Автор:</strong> {{ recipe.author_email }}</p>
+
+        <p><strong>Ингредиенты:</strong></p>
+        <ul>
+            {% for item in recipe.ingredients %}
+                <li>{{ item }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% else %}
+        <p>Пока нет ни одного рецепта. Добавьте первый!</p>
+    {% endfor %}
+</body>
+</html>
