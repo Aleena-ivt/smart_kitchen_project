@@ -9,4 +9,4 @@ class Recipe(Base):
     description = Column(Text, nullable=True)
     ingredients = Column(JSON)
     steps = Column(JSON)
-    author_email = Column(String, index=True) # <-- Теперь тут email, а не ID
+    author_email = Column(String, index=True)

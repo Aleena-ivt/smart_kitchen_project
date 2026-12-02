@@ -36,7 +36,7 @@
         <div class="section hidden" id="recipe-section">
             <h2 id="form-title">Добавить рецепт</h2>
             <input type="text" id="title" placeholder="Название рецепта (напр. Яичница)">
-            <input type="text" id="ingredients" placeholder="Ингредиенты (через запятую: яйца, соль)">
+            <input type="text" id="ingredients" placeholder="Ингредиенты (через запятую, формат: Название:Количество. Напр: свекла:200, мясо:300)">
             <input type="text" id="steps" placeholder="Шаги (через запятую: разбить яйца, пожарить)">
             <button id="recipe-submit-btn" onclick="saveRecipe()">Создать рецепт</button>
             <button id="recipe-cancel-btn" onclick="cancelEdit()" style="background: #6c757d; display: none;">Отмена</button>
@@ -113,7 +113,17 @@
             if (!token) { alert("Сначала войдите!"); return; }
 
             const title = document.getElementById('title').value;
-            const ingredients = document.getElementById('ingredients').value.split(',').map(s => s.trim());
+            const ingredientsRaw = document.getElementById('ingredients').value.split(',');
+
+            // Превращаем "свекла:200, мясо:300" в [{"name": "свекла", "amount": 200, "unit": "г"}]
+            const ingredients = ingredientsRaw.map(item => {
+                const parts = item.split(':');
+                return {
+                    name: parts[0].trim(),
+                    amount: parts[1] ? parseFloat(parts[1]) : 100, // если вес не указан, ставим 100г
+                    unit: "г"
+                };
+            });
             const steps = document.getElementById('steps').value.split(',').map(s => s.trim());
 
             const url = editingRecipeId ? `http://127.0.0.1:8001/recipes/${editingRecipeId}` : 'http://127.0.0.1:8001/recipes/';
@@ -140,7 +150,7 @@
             }
         }
 
-        // 4. ПРОСМОТР ВСЕХ РЕЦЕПТОВ (ИСПРАВЛЕНА ОШИБКА СИНТАКСИСА)
+        // 4. ПРОСМОТР ВСЕХ РЕЦЕПТОВ
         async function loadAllRecipes() {
             const container = document.getElementById('recipes-container');
             container.innerHTML = "Загрузка...";
@@ -175,15 +185,20 @@
                         actionButtonsHtml = `<span style="color: #888; font-size: 12px; display: block; margin-top: 10px;">Действия доступны только автору</span>`;
                     }
 
+                    // ИСПРАВЛЕНО: Формируем красивую строку из массива объектов ингредиентов
+                    const ingredientsHtml = recipe.ingredients
+                        .map(ing => `${ing.name} (${ing.amount}${ing.unit || 'г'})`)
+                        .join(', ');
+
                     div.innerHTML = `
                         <h3>${recipe.title} (ID: ${recipe.id})</h3>
                         <p><b>Автор:</b> ${recipe.author_email}</p>
-                        <p><b>Ингредиенты:</b> ${recipe.ingredients.join(', ')}</p>
+                        <p><b>Ингредиенты:</b> ${ingredientsHtml}</p>
                         <p><b>Шаги:</b> ${recipe.steps.join(' -> ')}</p>
                         ${actionButtonsHtml}
                     `;
-                    container.appendChild(div); // <--- ТУТ БЫЛА ОШИБКА (отсутствовало)
-                }); // <--- ТУТ БЫЛА ОШИБКА (отсутствовала закрывающая скобка)
+                    container.appendChild(div);
+                });
             } catch (error) {
                 console.error("Ошибка загрузки:", error);
                 container.innerHTML = `<p style='color:red;'>Не удалось загрузить рецепты. (${error.message})</p>`;
@@ -218,7 +233,12 @@
             if (!recipe) return;
 
             document.getElementById('title').value = recipe.title;
-            document.getElementById('ingredients').value = recipe.ingredients.join(', ');
+
+            // ИСПРАВЛЕНО: Превращаем массив объектов обратно в строку "название:количество"
+            document.getElementById('ingredients').value = recipe.ingredients
+                .map(ing => `${ing.name}:${ing.amount}`)
+                .join(', ');
+
             document.getElementById('steps').value = recipe.steps.join(', ');
             document.getElementById('form-title').innerText = "Редактировать рецепт (ID: " + id + ")";
 
